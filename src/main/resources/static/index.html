@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitoramento de Sensores - SSE</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        body {
+            background-color: #f4f6f8;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        #status {
+            text-align: center;
+            margin-bottom: 30px;
+            font-weight: bold;
+        }
+
+        .status-conectando { color: #f39c12; }
+        .status-conectado { color: #27ae60; }
+        .status-reconectando { color: #e74c3c; }
+
+        .container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            width: 220px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card h2 {
+            color: #34495e;
+            margin-bottom: 15px;
+            text-transform: capitalize;
+        }
+
+        .card .valor {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #2980b9;
+            margin-bottom: 10px;
+        }
+
+        .card .timestamp {
+            font-size: 0.85em;
+            color: #95a5a6;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Monitoramento de Sensores - Temperatura</h1>
+    <div id="status" class="status-conectando">Conectando...</div>
+
+    <div class="container">
+        <div class="card" id="card-sala">
+            <h2>Sala</h2>
+            <div class="valor" id="valor-sala">--</div>
+            <div class="timestamp" id="timestamp-sala">Sem dados</div>
+        </div>
+
+        <div class="card" id="card-server">
+            <h2>Server</h2>
+            <div class="valor" id="valor-server">--</div>
+            <div class="timestamp" id="timestamp-server">Sem dados</div>
+        </div>
+
+        <div class="card" id="card-externo">
+            <h2>Externo</h2>
+            <div class="valor" id="valor-externo">--</div>
+            <div class="timestamp" id="timestamp-externo">Sem dados</div>
+        </div>
+    </div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+
+        function atualizarStatus(texto, classe) {
+            statusEl.textContent = texto;
+            statusEl.className = classe;
+        }
+
+        function conectar() {
+            atualizarStatus('Conectando...', 'status-conectando');
+
+            const eventSource = new EventSource('/sensores/stream');
+
+            eventSource.onopen = function() {
+                atualizarStatus('Conectado', 'status-conectado');
+            };
+
+            eventSource.addEventListener('leitura-temperatura', function(event) {
+                const leitura = JSON.parse(event.data);
+                atualizarCard(leitura);
+            });
+
+            eventSource.onerror = function() {
+                atualizarStatus('Reconectando...', 'status-reconectando');
+                eventSource.close();
+                setTimeout(conectar, 3000);
+            };
+        }
+
+        function atualizarCard(leitura) {
+            const valorEl = document.getElementById('valor-' + leitura.sensor);
+            const timestampEl = document.getElementById('timestamp-' + leitura.sensor);
+
+            if (valorEl && timestampEl) {
+                valorEl.textContent = leitura.valor.toFixed(1) + ' °C';
+
+                const data = new Date(leitura.timestamp);
+                const horaFormatada = data.toLocaleTimeString('pt-BR');
+                timestampEl.textContent = 'Última atualização: ' + horaFormatada;
+            }
+        }
+
+        conectar();
+    </script>
+
+</body>
+</html>
